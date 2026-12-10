@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>For My Ammu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="portrait" role="img" aria-label="An animated ASCII love letter"></canvas>
+  <p id="caption" class="sr" role="status"></p>
+  <audio id="song" src="Audio/Rathinamo%20(Female%20Version).mp3" preload="auto" autoplay loop></audio>
+  <button id="start-story" type="button" hidden>Start with music</button>
+  <p id="music-status" role="status" hidden></p>
+  <div class="music">
+    <button id="song-title" type="button" aria-controls="music-controls" aria-expanded="false">Rathinamo (Female Version)</button>
+    <div id="music-controls" class="music-controls" role="group" aria-label="Music controls" hidden>
+      <button id="play" type="button" aria-label="Play music" title="Play music">▶</button>
+      <span class="divider" aria-hidden="true"></span>
+      <button id="down" type="button" aria-label="Volume down" title="Volume down">−</button>
+      <output id="level" aria-label="Volume">50%</output>
+      <button id="up" type="button" aria-label="Volume up" title="Volume up">+</button>
+    </div>
+  </div>
+  <script src="photo-frames.js"></script>
+  <script src="love-story.js"></script>
+</body>
+</html>
