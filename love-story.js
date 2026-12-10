@@ -8,7 +8,7 @@
   ];
   const scenes = [
     ...intro.map((text, i) => ({ text, duration: [5200, 6200, 6500, 4800][i] })),
-    ...window.photoFrames.map((photo, i) => ({ photo, label: 'Portrait ' + (i + 1), duration: 4000 })),
+    ...window.photoFrames.map((photo, i) => ({ photo, label: 'Portrait ' + (i + 1), duration: 5000 })),
     { text: "I love you Ammu", duration: Infinity }
   ];
   const canvas = document.querySelector('#portrait');
@@ -23,7 +23,7 @@
   const caption = document.querySelector('#caption');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const ramp = '.:,-=+ioax%#@';
-  const transition = 2100;
+  const transitionDuration = () => scenes[index].photo || scenes[index - 1]?.photo ? 2800 : 2100;
   const bloom = document.createElement('canvas');
   const bloomPen = bloom.getContext('2d');
   const grainTile = document.createElement('canvas');
@@ -178,7 +178,7 @@
     backdrop.addColorStop(1, theme('night'));
     bloom.width = Math.ceil(width / 3);
     bloom.height = Math.ceil(height / 3);
-    previous=index && elapsed<transition ? prepare(scenes[index-1]) : null;
+    previous=index && elapsed<transitionDuration() ? prepare(scenes[index-1]) : null;
     current=prepare(scenes[index]);
   }
 
@@ -229,7 +229,7 @@
   function drawPortrait(layer, effects) {
     if (!layer.photo) {
       setFont(ctx, layer.size);
-      const settle = ease(clamp((elapsed - transition) / 900, 0, 1));
+      const settle = ease(clamp((elapsed - transitionDuration()) / 900, 0, 1));
       const amplitude = Math.min(3.2, height * .004) * settle;
       for (const p of layer.cells) {
         const phase = p.x / width * Math.PI * 2 + p.y * .003;
@@ -242,8 +242,9 @@
     setFont(ctx, layer.size);
     const t = effects.time;
     const breath = Math.sin(t * 1.25);
-    const settled = Math.max(0, elapsed - transition);
-    const zoom = 1 + .018 * Math.sin(Math.PI * clamp(settled / 1900, 0, 1)) ** 2;
+    const settled = Math.max(0, elapsed - transitionDuration());
+    const hold = scenes[index].duration - transitionDuration();
+    const zoom = 1 + .018 * Math.sin(Math.PI * clamp(settled / hold, 0, 1)) ** 2;
     const cycle = (t + index * .83) % 4.6;
     const blink = cycle < .24 ? Math.sin(cycle / .24 * Math.PI) : 0;
     const gazeX = Math.round(clamp((pointer.x - width / 2) / 180, -1, 1) * pointer.strength);
@@ -351,6 +352,7 @@
     }
     ctx.globalAlpha=1;
     const effects = interaction(now);
+    const transition = transitionDuration();
     if (elapsed<transition && !reduced.matches) swarm(elapsed/transition, effects);
     else {
       previous=null;
