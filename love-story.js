@@ -13,10 +13,17 @@
   ];
   const canvas = document.querySelector('#portrait');
   const ctx = canvas.getContext('2d');
+  const styles = getComputedStyle(document.documentElement);
+  const theme = name => styles.getPropertyValue('--' + name).trim();
+  const letterShades = ['petal', 'rose', 'candlelight', 'rose-muted'].map(theme);
+  const candlelight = theme('candlelight');
+  const rose = theme('rose');
+  const stars = theme('rose-muted');
+  let backdrop;
   const caption = document.querySelector('#caption');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const ramp = '.:,-=+ioax%#@';
-  const transition = 1100;
+  const transition = 2100;
   const bloom = document.createElement('canvas');
   const bloomPen = bloom.getContext('2d');
   const grainTile = document.createElement('canvas');
@@ -83,7 +90,12 @@
         const k = 3 * (sourceRow * photo.cols + sourceCol);
         const r = rgb.charCodeAt(k), g = rgb.charCodeAt(k+1), b = rgb.charCodeAt(k+2);
         const luma = (.299*r + .587*g + .114*b) / 255;
-        const color = 'rgb(' + [r,g,b].map(v => Math.round(35 + 220 * Math.pow(v/255,.8))).join(',') + ')';
+        // Keep the original colour in highlights and tint the darker glyphs burgundy.
+        const tint = .24 * (1 - luma);
+        const color = 'rgb(' + [r, g, b].map((value, channel) => {
+          const lit = 24 + 231 * (value / 255) ** .85;
+          return Math.round(lit * (1 - tint) + [111, 40, 68][channel] * tint);
+        }).join(',') + ')';
         const eye = eyes.find(e => ((x - e.x) / e.rx)**2 + ((y - e.y) / e.ry)**2 < 1);
         const hair = !eye && luma < .34 && faceZones.some(f =>
           Math.abs(u - f.x) < f.fw * 1.08 && v > f.y - f.fh * .91 && v < f.y + f.fh * .87 &&
@@ -126,11 +138,10 @@
     lines.forEach((line,i) => pen.fillText(line,width/2,height/2-12+(i-(lines.length-1)/2)*size*1.3));
     const pixels = pen.getImageData(0,0,width,height).data;
     const step = Math.max(2,Math.round(size/19)), cells = [];
-    const shades = ['#ffd8c9','#f7a8b6','#fff1df','#e9b3ca'];
     for (let y=0;y<height;y+=step) for (let x=0;x<width;x+=step) {
       if (pixels[(y*width+x)*4+3]<70) continue;
       const k = cells.length;
-      cells.push({x,y,ch:'*+x@#%'[(x+y+k)%6],color:shades[k%4]});
+      cells.push({x,y,ch:'*+x@#%'[(x+y+k)%6],color:letterShades[k%4]});
     }
     return { cells, size:step*1.58 };
   }
@@ -162,6 +173,9 @@
     ratio=Math.min(devicePixelRatio || 1,2);
     canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
     ctx.setTransform(ratio,0,0,ratio,0,0);
+    backdrop = ctx.createRadialGradient(width * .5, height * .46, 0, width * .5, height * .46, Math.hypot(width, height) * .53);
+    backdrop.addColorStop(0, theme('burgundy'));
+    backdrop.addColorStop(1, theme('night'));
     bloom.width = Math.ceil(width / 3);
     bloom.height = Math.ceil(height / 3);
     previous=index && elapsed<transition ? prepare(scenes[index-1]) : null;
@@ -208,24 +222,28 @@
       y += dy / d * power * 13 * edge;
       glow = Math.max(glow, power);
     }
-    ctx.fillStyle = glow > .36 ? '#fff1e7' : color;
+    ctx.fillStyle = glow > .36 ? candlelight : color;
     ctx.fillText(ch, x, y);
   }
 
   function drawPortrait(layer, effects) {
     if (!layer.photo) {
-      if (pointer.strength < .012 && !effects.rings.length) {
-        ctx.drawImage(layer.sheet, 0, 0, width, height);
-        return;
-      }
       setFont(ctx, layer.size);
-      for (const p of layer.cells) glyph(p.ch, p.color, p.x, p.y, effects);
+      const settle = ease(clamp((elapsed - transition) / 900, 0, 1));
+      const amplitude = Math.min(3.2, height * .004) * settle;
+      for (const p of layer.cells) {
+        const phase = p.x / width * Math.PI * 2 + p.y * .003;
+        const y = p.y + Math.sin(effects.time * 1.15 + phase) * amplitude;
+        const x = p.x + Math.sin(effects.time * .7 + phase) * amplitude * .23;
+        glyph(p.ch, p.color, x, y, effects);
+      }
       return;
     }
     setFont(ctx, layer.size);
     const t = effects.time;
     const breath = Math.sin(t * 1.25);
-    const zoom = 1 + .032 * (1 - ease(clamp((elapsed - transition) / 2100, 0, 1)));
+    const settled = Math.max(0, elapsed - transition);
+    const zoom = 1 + .018 * Math.sin(Math.PI * clamp(settled / 1900, 0, 1)) ** 2;
     const cycle = (t + index * .83) % 4.6;
     const blink = cycle < .24 ? Math.sin(cycle / .24 * Math.PI) : 0;
     const gazeX = Math.round(clamp((pointer.x - width / 2) / 180, -1, 1) * pointer.strength);
@@ -246,7 +264,7 @@
         if (lid) sample = layer.grid[(p.row - 2) * layer.cols + p.col] || p;
       }
       const shimmer = (p.col * 73 + p.row * 47 + Math.floor(t * 4) * 31) % 521 === 0;
-      glyph(lid ? '-' : sample.ch, shimmer ? '#ffdcd4' : sample.color, x, y, effects, p.edge);
+      glyph(lid ? '-' : sample.ch, shimmer ? rose : sample.color, x, y, effects, p.edge);
     }
   }
 
@@ -261,12 +279,12 @@
 
     const vignette = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.hypot(width, height) / 2);
     vignette.addColorStop(.28, 'transparent');
-    vignette.addColorStop(1, 'rgba(16, 7, 14, .62)');
+    vignette.addColorStop(1, 'rgba(14, 8, 15, .72)');
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, width, height);
     if (pointer.strength > .012) {
       const light = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, effects.radius * 1.25);
-      light.addColorStop(0, 'rgba(255, 211, 208, ' + pointer.strength * .17 + ')');
+      light.addColorStop(0, 'rgba(255, 171, 202, ' + pointer.strength * .17 + ')');
       light.addColorStop(1, 'transparent');
       ctx.fillStyle = light;
       ctx.fillRect(0, 0, width, height);
@@ -281,18 +299,37 @@
   }
 
   function swarm(progress, effects) {
-    const from=previous?.cells || [], to=current.cells;
-    const total=Math.max(from.length,to.length);
-    const t=ease(progress), arc=Math.sin(Math.PI*t);
-    setFont(ctx,(previous?.size || current.size)*(1-t)+current.size*t);
-    for (let i=0;i<total;i++) {
-      const a=from[i], b=to[i], point=t<.5 ? a || b : b || a;
-      const angle=i*2.39996, radius=Math.min(width,height)*(.08+.24*((i*31%131)/130));
-      const vx=Math.cos(angle)*radius, vy=Math.sin(angle)*radius;
-      const sx=a?.x ?? b.x+vx, sy=a?.y ?? b.y+vy;
-      const ex=b?.x ?? a.x+vx, ey=b?.y ?? a.y+vy;
-      ctx.globalAlpha=a && b ? 1 : a ? 1-t : t;
-      glyph(point.ch, point.color, sx+(ex-sx)*t+vx*arc, sy+(ey-sy)*t+vy*arc, effects);
+    const from = previous?.cells || [];
+    const to = current.cells;
+    const total = Math.max(from.length, to.length);
+    const span = Math.min(width, height);
+    const blend = ease(progress);
+    setFont(ctx, (previous?.size || current.size) * (1 - blend) + current.size * blend);
+
+    for (let i = 0; i < total; i++) {
+      const a = from[i], b = to[i];
+      // Small timing differences make the characters lift and land in waves.
+      const delay = (i * 73 % 157) / 156 * .17;
+      const t = ease(clamp((progress - delay) / .83, 0, 1));
+      const angle = i * 2.39996 + t * 1.15;
+      const radius = span * (.035 + .12 * ((i * 31 % 131) / 130));
+      const vx = Math.cos(angle) * radius, vy = Math.sin(angle) * radius;
+      const arc = Math.sin(Math.PI * t) ** 2;
+      const sx = a?.x ?? b.x + vx, sy = a?.y ?? b.y + vy;
+      const ex = b?.x ?? a.x + vx, ey = b?.y ?? a.y + vy;
+      const x = sx + (ex - sx) * t + vx * arc;
+      const y = sy + (ey - sy) * t + vy * arc;
+      const reveal = ease(clamp((t - .32) / .36, 0, 1));
+      const out = b ? 1 - reveal : 1 - t;
+      const incoming = a ? reveal : t;
+      if (a && out > 0) {
+        ctx.globalAlpha = out;
+        glyph(a.ch, a.color, x, y, effects, a.edge);
+      }
+      if (b && incoming > 0) {
+        ctx.globalAlpha = incoming;
+        glyph(b.ch, b.color, x, y, effects, b.edge);
+      }
     }
     ctx.globalAlpha=1;
   }
@@ -304,9 +341,9 @@
       previous=current; current=prepare(scenes[++index]);
       caption.textContent=scenes[index].text || scenes[index].label;
     }
-    ctx.fillStyle='#100b12'; ctx.fillRect(0,0,width,height);
+    ctx.fillStyle=backdrop; ctx.fillRect(0,0,width,height);
     // Sparse drifting characters leave the silhouette and lettering clear.
-    ctx.font='10px monospace'; ctx.textAlign='center'; ctx.fillStyle='#684351';
+    ctx.font='10px monospace'; ctx.textAlign='center'; ctx.fillStyle=stars;
     const clock=reduced.matches ? 0 : now*.0001;
     for (let i=0;i<58;i++) {
       ctx.globalAlpha=.3+.24*Math.cos(i+clock);
@@ -387,19 +424,21 @@
   const down=document.querySelector('#down'), up=document.querySelector('#up');
   const startStory = document.querySelector('#start-story');
   const musicStatus = document.querySelector('#music-status');
+  let startRequested = false;
   let storyStarted = false;
   let stopped=false;
   function beginStory() {
-    if (storyStarted) return;
+    if (storyStarted || !startRequested) return;
     storyStarted = true;
-    startStory.hidden = true;
+    document.querySelector('#intro-page').hidden = true;
+    music.hidden = false;
     caption.textContent = intro[0];
     requestAnimationFrame(frame);
   }
   function musicUnavailable() {
     musicStatus.textContent = 'Music could not load.';
     musicStatus.hidden = false;
-    beginStory();
+    if (startRequested) beginStory();
   }
   function sync() {
     play.textContent=song.paused ? '▶' : '■';
@@ -409,6 +448,7 @@
     down.disabled=song.volume===0; up.disabled=song.volume===1;
   }
   function start() {
+    startRequested = true;
     // Keep play() synchronous with the click so it has browser user activation.
     song.play().then(() => {
       musicStatus.hidden = true;
@@ -441,7 +481,7 @@
       opened = false;
       showControls();
     }
-    if (!stopped && song.paused && !song.error && event.target!==play && event.target!==startStory) start();
+    if (storyStarted && !stopped && song.paused && !song.error && event.target!==play && event.target!==startStory) start();
   });
-  sync(); start();
+  sync();
 })();

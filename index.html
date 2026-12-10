@@ -9,10 +9,15 @@
 <body>
   <canvas id="portrait" role="img" aria-label="An animated ASCII love letter"></canvas>
   <p id="caption" class="sr" role="status"></p>
-  <audio id="song" src="Audio/Rathinamo%20(Female%20Version).mp3" preload="auto" autoplay loop></audio>
-  <button id="start-story" type="button" hidden>Start with music</button>
+  <audio id="song" src="Audio/Rathinamo%20(Female%20Version).mp3" preload="auto" loop></audio>
+  <section id="intro-page" aria-labelledby="intro-title">
+    <canvas id="invitation-art" aria-hidden="true"></canvas>
+    <h1 id="intro-title" class="sr">Always you. In every lifetime.</h1>
+    <p class="sr">A love letter, just for you. Start with music.</p>
+    <button id="start-story" type="button" aria-label="Start our story with music"><span class="sr">Start</span></button>
+  </section>
   <p id="music-status" role="status" hidden></p>
-  <div class="music">
+  <div class="music" hidden>
     <button id="song-title" type="button" aria-controls="music-controls" aria-expanded="false">Rathinamo (Female Version)</button>
     <div id="music-controls" class="music-controls" role="group" aria-label="Music controls" hidden>
       <button id="play" type="button" aria-label="Play music" title="Play music">▶</button>
@@ -23,6 +28,7 @@
     </div>
   </div>
   <script src="photo-frames.js"></script>
+  <script src="invitation.js"></script>
   <script src="love-story.js"></script>
 </body>
 </html>
